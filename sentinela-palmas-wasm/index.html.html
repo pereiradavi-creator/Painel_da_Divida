@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sentinela Tributário Palmas — Rust + WebAssembly</title>
+  <style>
+    :root {
+      --roxo-escuro: #2E1065;
+      --roxo-principal: #5B21B6;
+      --roxo-claro: #EDE9FE;
+      --verde-principal: #059669;
+      --verde-claro: #D1FAE5;
+      --verde-neon: #10B981;
+      --fundo: #F5F3FF;
+      --texto: #1E1B4B;
+      --texto-suave: #4C1D95;
+      --borda: #DDD6FE;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background-color: var(--fundo); color: var(--texto); line-height: 1.5; }
+
+    /* Cabeçalho Roxo + Verde */
+    header {
+      background: linear-gradient(135deg, var(--roxo-escuro) 0%, var(--roxo-principal) 100%);
+      color: #FFFFFF;
+      border-bottom: 4px solid var(--verde-neon);
+      padding: 1.1rem 1.5rem;
+      box-shadow: 0 4px 12px rgba(46, 16, 101, 0.2);
+    }
+    .container { max-width: 1200px; margin: 0 auto; }
+    .header-flex { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; }
+    .tag-topo { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: #A7F3D0; font-weight: 700; }
+    h1 { font-size: 1.45rem; font-weight: 800; display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+    .pill-wasm { background: var(--verde-principal); color: #FFF; font-size: 0.75rem; padding: 0.2rem 0.65rem; border-radius: 999px; font-weight: 700; }
+
+    .acoes-header { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+    .badge-lgpd {
+      background: rgba(5, 150, 105, 0.22);
+      border: 1px solid var(--verde-neon);
+      color: #A7F3D0;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 0.4rem 0.85rem;
+      border-radius: 999px;
+    }
+    button#btn-auditar {
+      background: var(--verde-neon);
+      color: #022C22;
+      border: none;
+      font-weight: 800;
+      font-size: 0.85rem;
+      padding: 0.55rem 1.1rem;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: transform 0.1s, background 0.2s;
+    }
+    button#btn-auditar:hover { background: #34D399; transform: translateY(-1px); }
+
+    /* Faixa de Governança */
+    .aviso-gov {
+      background: #FFFFFF;
+      border-left: 5px solid var(--roxo-principal);
+      border-top: 1px solid var(--borda);
+      border-right: 1px solid var(--borda);
+      border-bottom: 1px solid var(--borda);
+      margin-top: 1rem;
+      padding: 0.65rem 1rem;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    /* Cards de KPI */
+    .grid-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin: 1.25rem 0; }
+    .card-kpi {
+      background: #FFFFFF;
+      padding: 1rem 1.15rem;
+      border-radius: 10px;
+      box-shadow: 0 2px 6px rgba(46, 16, 101, 0.06);
+      border-top: 4px solid var(--roxo-principal);
+    }
+    .card-kpi.verde { border-top-color: var(--verde-principal); }
+    .kpi-titulo { font-size: 0.72rem; text-transform: uppercase; font-weight: 700; color: #6B7280; }
+    .kpi-valor { font-size: 1.75rem; font-weight: 900; color: var(--roxo-escuro); margin: 0.2rem 0; }
+    .card-kpi.verde .kpi-valor { color: var(--verde-principal); }
+    .kpi-sub { font-size: 0.73rem; color: #6B7280; }
+
+    /* Grid Principal */
+    .grid-main { display: grid; grid-template-columns: 1fr 2fr; gap: 1.25rem; margin-bottom: 2rem; }
+    @media (max-width: 900px) { .grid-main { grid-template-columns: 1fr; } }
+
+    .painel {
+      background: #FFFFFF;
+      padding: 1.25rem;
+      border-radius: 10px;
+      border: 1px solid var(--borda);
+      box-shadow: 0 2px 8px rgba(46, 16, 101, 0.05);
+    }
+    .painel h2 {
+      font-size: 1rem;
+      color: var(--roxo-escuro);
+      border-bottom: 2px solid var(--roxo-claro);
+      padding-bottom: 0.5rem;
+      margin-bottom: 1rem;
+    }
+
+    /* Controles do Simulador */
+    .controle { margin-bottom: 0.9rem; }
+    .controle-label { display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: 700; margin-bottom: 0.25rem; }
+    input[type="range"] { width: 100%; accent-color: var(--roxo-principal); cursor: pointer; }
+    .check-box {
+      display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; font-weight: 700;
+      padding: 0.55rem 0.7rem; border-radius: 6px; margin-bottom: 0.85rem; cursor: pointer;
+    }
+    .check-social { background: var(--verde-claro); color: #064E3B; border: 1px solid #6EE7B7; }
+    .check-rompido { background: var(--roxo-claro); color: var(--roxo-escuro); }
+
+    .resultado-sim {
+      background: linear-gradient(135deg, var(--roxo-claro) 0%, var(--verde-claro) 100%);
+      border: 1px solid #C4B5FD;
+      padding: 0.9rem;
+      border-radius: 8px;
+      margin-top: 0.5rem;
+    }
+    .sim-topo { display: flex; justify-content: space-between; align-items: center; }
+    .sim-score { font-size: 1.45rem; font-weight: 900; color: var(--verde-principal); }
+    .sim-faixa { font-size: 0.8rem; font-weight: 800; color: var(--roxo-escuro); margin-top: 0.25rem; }
+    .sim-motivo { font-size: 0.74rem; color: #374151; margin-top: 0.25rem; font-style: italic; }
+
+    /* Tabela Top 10 */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.78rem; text-align: left; }
+    th { background: var(--roxo-claro); color: var(--roxo-escuro); padding: 0.6rem 0.5rem; font-weight: 800; }
+    td { padding: 0.55rem 0.5rem; border-bottom: 1px solid #EDE9FE; }
+    tr:hover td { background: #FAF5FF; }
+    .mono { font-family: ui-monospace, monospace; color: #4B5563; }
+    .verde-txt { color: var(--verde-principal); font-weight: 800; }
+    .roxo-txt { color: var(--roxo-principal); font-weight: 800; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container header-flex">
+      <div>
+        <div class="tag-topo">UFT • BIINAR • Projeto Integrador</div>
+        <h1>Sentinela Tributário Palmas <span class="pill-wasm">Rust + WebAssembly</span></h1>
+      </div>
+      <div class="acoes-header">
+        <span class="badge-lgpd">🔒 LGPD Zero-Trust: 0 Bytes Enviados</span>
+        <button id="btn-auditar">⚡ Auditar 50.000 Imóveis</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="aviso-gov">
+      <span><strong>GOVERNANÇA:</strong> Base sintética (50.000 registros). A IA apenas sugere a ordem via Heap Máxima; <strong>revisão humana obrigatória</strong>.</span>
+      <span class="roxo-txt">Zero-Python • 100% Local</span>
+    </div>
+
+    <!-- KPIs -->
+    <section class="grid-kpis">
+      <div class="card-kpi verde">
+        <div class="kpi-titulo">Tempo de Inferência (Wasm)</div>
+        <div id="kpi-tempo" class="kpi-valor">-- ms</div>
+        <div class="kpi-sub">50.000 registros na memória local</div>
+      </div>
+      <div class="card-kpi">
+        <div class="kpi-titulo">Protegidos (IPTU Social)</div>
+        <div id="kpi-protegidos" class="kpi-valor">--</div>
+        <div class="kpi-sub">Bloqueados ANTES da IA</div>
+      </div>
+      <div class="card-kpi verde">
+        <div class="kpi-titulo">Retorno Esperado (Top 20%)</div>
+        <div id="kpi-retorno" class="kpi-valor">R$ --</div>
+        <div class="kpi-sub">Ordenado por Chance × Valor</div>
+      </div>
+      <div class="card-kpi">
+        <div class="kpi-titulo">Tráfego Externo (Rede)</div>
+        <div class="kpi-valor">0 KB</div>
+        <div class="kpi-sub">Soberania total da SEFIN Palmas</div>
+      </div>
+    </section>
+
+    <!-- Simulador + Ranking -->
+    <section class="grid-main">
+      <div class="painel">
+        <h2>🎛️ Simulador de Contribuinte (Ao Vivo)</h2>
+
+        <label class="check-box check-social">
+          <input type="checkbox" id="sim-social">
+          Beneficiário IPTU Social (Idoso/PcD/Baixa Renda)
+        </label>
+
+        <div class="controle">
+          <div class="controle-label"><span>Tempo em Dívida (anos)</span><span id="val-tempo">2.0</span></div>
+          <input type="range" id="sim-tempo" min="0.5" max="7" step="0.5" value="2.0">
+        </div>
+
+        <div class="controle">
+          <div class="controle-label"><span>Parcelamentos Honrados Antes</span><span id="val-parc">1</span></div>
+          <input type="range" id="sim-parc" min="0" max="4" step="1" value="1">
+        </div>
+
+        <label class="check-box check-rompido">
+          <input type="checkbox" id="sim-rompido">
+          Possui Parcelamento Anterior Rompido
+        </label>
+
+        <div class="controle">
+          <div class="controle-label"><span>Valor da Dívida (R$)</span><span id="val-divida">R$ 15.000</span></div>
+          <input type="range" id="sim-divida" min="1000" max="100000" step="1000" value="15000">
+        </div>
+
+        <div class="resultado-sim">
+          <div class="sim-topo">
+            <span style="font-size: 0.78rem; font-weight: 700;">Chance de Recuperar:</span>
+            <span id="sim-prob" class="sim-score">--%</span>
+          </div>
+          <div id="sim-faixa" class="sim-faixa">--</div>
+          <div id="sim-fator" class="sim-motivo">Motivo (Art. 20 LGPD): --</div>
+        </div>
+      </div>
+
+      <div class="painel">
+        <h2>🏆 Top 10 Prioridades (Heap Máxima — Valor Esperado)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>ID Anônimo</th>
+                <th>Setor / Tipo</th>
+                <th>Chance</th>
+                <th>Dívida</th>
+                <th>Valor Esperado</th>
+                <th>Explicação (LGPD Art. 20)</th>
+              </tr>
+            </thead>
+            <tbody id="tabela-top10"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module">
+    import init, { gerar_carteira_palmas, auditar_carteira, simular_contribuinte_unico } from './pkg/sentinela_palmas_wasm.js';
+
+    async function run() {
+      await init();
+      let carteiraCache = gerar_carteira_palmas(50000);
+
+      function executarAuditoria() {
+        const res = auditar_carteira(carteiraCache);
+        document.getElementById('kpi-tempo').textContent = `${res.tempo_execucao_ms.toFixed(2)} ms`;
+        document.getElementById('kpi-protegidos').textContent = `${res.protegidos_iptu_social.toLocaleString('pt-BR')} casos`;
+        document.getElementById('kpi-retorno').textContent = `R$ ${res.arrecadacao_esperada_top20.toLocaleString('pt-BR')}`;
+
+        const tbody = document.getElementById('tabela-top10');
+        tbody.innerHTML = res.top_10_criticos.map((c, idx) => `
+          <tr>
+            <td class="roxo-txt">${idx + 1}</td>
+            <td class="mono">${c.id_anonimo}</td>
+            <td>${c.setor} <span style="color:#6B7280">(${c.tipo_imovel})</span></td>
+            <td class="verde-txt">${c.chance_recuperar}%</td>
+            <td>R$ ${c.valor_divida.toLocaleString('pt-BR')}</td>
+            <td class="roxo-txt">R$ ${c.valor_esperado.toLocaleString('pt-BR')}</td>
+            <td style="color:#374151">${c.fator_principal}</td>
+          </tr>
+        `).join('');
+      }
+
+      function atualizarSimulador() {
+        const social = document.getElementById('sim-social').checked;
+        const tempo = parseFloat(document.getElementById('sim-tempo').value);
+        const parc = parseFloat(document.getElementById('sim-parc').value);
+        const rompido = document.getElementById('sim-rompido').checked;
+        const divida = parseFloat(document.getElementById('sim-divida').value);
+
+        document.getElementById('val-tempo').textContent = tempo.toFixed(1);
+        document.getElementById('val-parc').textContent = parc;
+        document.getElementById('val-divida').textContent = `R$ ${divida.toLocaleString('pt-BR')}`;
+
+        const sim = simular_contribuinte_unico(social, tempo, parc, rompido, divida, 220000);
+        document.getElementById('sim-prob').textContent = `${sim.chance_recuperar}%`;
+        document.getElementById('sim-faixa').textContent = sim.faixa;
+        document.getElementById('sim-fator').textContent = `Motivo (Art. 20 LGPD): ${sim.fator_principal}`;
+      }
+
+      document.getElementById('btn-auditar').addEventListener('click', () => {
+        carteiraCache = gerar_carteira_palmas(50000);
+        executarAuditoria();
+      });
+
+      ['sim-social', 'sim-tempo', 'sim-parc', 'sim-rompido', 'sim-divida'].forEach(id => {
+        document.getElementById(id).addEventListener('input', atualizarSimulador);
+      });
+
+      executarAuditoria();
+      atualizarSimulador();
+    }
+
+    run();
+  </script>
+</body>
+</html>
